@@ -362,6 +362,9 @@ body, .topbar, .card, .tab, .btn, input, select, textarea,
 .pw-plan:hover .pw-plan-cta { background: var(--accent); color: var(--on-accent); }
 .pw-plan-popular .pw-plan-cta { background: var(--accent); color: var(--on-accent); }
 .pw-plan-popular:hover .pw-plan-cta { background: var(--accent-d); }
+.pw-plan-selected { border-color: var(--gold); border-width: 2px; box-shadow: 0 8px 24px rgba(169,118,47,.18); }
+.pw-plan-selected .pw-plan-cta,
+.pw-plan-selected:hover .pw-plan-cta { background: var(--gold); border-color: var(--gold); color: var(--on-accent); }
 
 @media (max-width: 480px) {
   .pw-plans { grid-template-columns: 1fr; gap: 12px; }

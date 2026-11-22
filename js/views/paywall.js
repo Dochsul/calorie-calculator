@@ -1,11 +1,13 @@
 // Экран оплаты/входа: показывается, пока нет активной подписки.
-import { activateCode, enterAdminMode, startTrial, isTrialUsed, selectPlan } from "../auth.js";
+import { activateCode, enterAdminMode, startTrial, isTrialUsed, selectPlan, getSelectedPlan } from "../auth.js";
 import { PAYMENT, PLANS, TRIAL_DAYS } from "../config.js";
 import { esc } from "../ui.js";
 
 export function renderPaywall(root) {
   const recip = PAYMENT.recipient ? `, ${esc(PAYMENT.recipient)}` : "";
   const trialAvailable = !isTrialUsed();
+  const selected = getSelectedPlan();
+  const selectedIdx = selected ? PLANS.findIndex((p) => p.days === selected.days) : -1;
 
   root.innerHTML = `
     <section class="paywall">
@@ -26,15 +28,17 @@ export function renderPaywall(root) {
         <div class="pw-plans-label">Тарифы</div>
         <div class="pw-plans">
           ${PLANS.map((p, i) => `
-            <div class="pw-plan ${i === 1 ? "pw-plan-popular" : ""}" data-plan="${i}" style="cursor:pointer" role="button" tabindex="0">
+            <div class="pw-plan ${i === 1 ? "pw-plan-popular" : ""} ${i === selectedIdx ? "pw-plan-selected" : ""}" data-plan="${i}" style="cursor:pointer" role="button" tabindex="0">
               ${p.save ? `<div class="pw-plan-badge">${esc(p.save)}</div>` : ""}
               <div class="pw-plan-name">${esc(p.label)}</div>
               <div class="pw-plan-price">${esc(p.price)} ₽</div>
               <div class="pw-plan-per">${esc(p.perMonth)}</div>
-              <div class="pw-plan-cta">Выбрать</div>
+              <div class="pw-plan-cta">${i === selectedIdx ? "Выбрано" : "Выбрать"}</div>
             </div>
           `).join("")}
         </div>
+
+        <div id="pw_summary">${summaryHtml(selected)}</div>
 
         <div class="pw-steps">
           <div class="pw-step"><b>1.</b> Оплатите подписку — ${esc(PAYMENT.method)}${recip}: <span class="pw-requis">${esc(PAYMENT.details)}</span></div>
@@ -81,18 +85,28 @@ export function renderPaywall(root) {
 
   root.querySelector("#pw_admin").onclick = () => enterAdminMode();
 
-  // Выбор тарифа: записывает план в localStorage и активирует пробный период
+  // Выбор тарифа: запоминает план и показывает сумму к оплате. Пробный период
+  // запускается отдельной кнопкой, выбор тарифа его не активирует.
   root.querySelectorAll("[data-plan]").forEach((card) => {
     const choose = () => {
-      const plan = PLANS[parseInt(card.dataset.plan, 10)];
+      const idx = parseInt(card.dataset.plan, 10);
+      const plan = PLANS[idx];
       selectPlan(plan);
-      const res = startTrial();
-      if (!res.ok) {
-        err.textContent = res.error;
-        err.hidden = false;
-      }
+      root.querySelectorAll("[data-plan]").forEach((c, i) => {
+        c.classList.toggle("pw-plan-selected", i === idx);
+        const cta = c.querySelector(".pw-plan-cta");
+        if (cta) cta.textContent = i === idx ? "Выбрано" : "Выбрать";
+      });
+      const summary = root.querySelector("#pw_summary");
+      if (summary) summary.innerHTML = summaryHtml(plan);
     };
     card.onclick = choose;
     card.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } };
   });
+}
+
+// Выбранный тариф: сумма и срок, которые клиент переводит администратору.
+function summaryHtml(plan) {
+  if (!plan) return "";
+  return `<div class="pw-price"><span class="pw-amount">${esc(plan.price)} ₽</span><span class="pw-period">К оплате · ${esc(plan.label)}</span></div>`;
 }
